@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>codenames</title>
+<style>
+:root{
+  --gap: clamp(8px, 1.2vw, 16px);
+  --pad: clamp(12px, 2vw, 22px);
+  --card-radius: 18px;
+  --card-border: 2px;
+  --ink: #111;
+  --paper: #efe7d6;
+  --band: #f7f7f7;
+}
+html, body { height: 100%; }
+body{
+  margin:0;
+  font-family: system-ui, Arial, sans-serif;
+  display:flex;
+  flex-direction:column;
+  background:#fff;
+}
+.topbar{
+  display:flex;
+  gap:12px;
+  flex-wrap:wrap;
+  align-items:center;
+  padding: var(--pad);
+  border-bottom:1px solid #00000014;
+}
+button{
+  padding:14px 18px;              /* maior pra TV */
+  border:0;
+  border-radius:12px;
+  font-weight:900;
+  background:#111;
+  color:#fff;
+  cursor:pointer;
+}
+button:disabled{ opacity:.45; cursor:not-allowed; }
+.btn-secondary{ background:#333; }
+.pill{
+  padding:8px 12px;
+  border-radius:999px;
+  border:1px solid #0002;
+  background:#00000007;
+  font-size:14px;
+  font-weight:800;
+}
+.main{
+  flex:1;
+  min-height:0;
+  padding: var(--pad);
+  display:flex;
+}
+.grid{
+  flex:1;
+  display:grid;
+  grid-template-columns: repeat(5,1fr);
+  grid-template-rows: repeat(5,1fr);
+  gap: var(--gap);
+}
+.card{
+  position:relative;
+  border: var(--card-border) solid var(--ink);
+  border-radius: var(--card-radius);
+  background: var(--paper);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px;
+  overflow:hidden;
+}
+.band{
+  width:100%;
+  height:42%;
+  background: var(--band);
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:8px;
+}
+.word-main{
+  font-weight:900;
+  text-transform:uppercase;
+  text-align:center;
+  width:100%;
+  line-height:1;
+  font-size:20px;         /* JS ajusta */
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+.word-top{
+  position:absolute;
+  top:10px;
+  left:12px;
+  right:12px;
+  text-align:center;
+  font-weight:900;
+  text-transform:uppercase;
+  transform: rotate(180deg);
+  font-size:14px;         /* JS ajusta */
+  opacity:.9;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+</style>
+</head>
+
+<body>
+  <div class="topbar">
+    <button id="btnGerar">Gerar</button>
+    <button id="btnEmbaralhar" class="btn-secondary">Embaralhar</button>
+    <button id="btnTravar" class="btn-secondary">Travar: OFF</button>
+    <button id="btnTelaCheia" class="btn-secondary">Tela cheia</button>
+
+    <span id="contador" class="pill">Quadros novos: 0</span>
+    <span id="status" class="pill">Banco: 0</span>
+  </div>
+
+  <div class="main">
+    <div id="grid" class="grid"></div>
+  </div>
+
+<script>
+/* 1) COLE SUAS PALAVRAS AQUI (uma por item, entre aspas) */
+const BANCO_PALAVRAS = [
+
+"porta","janela","ponte","praça","rua","avenida","estrada","trilha","rio","lago",
+"mar","ilha","praia","porto","navio","barco","vela","âncora","farol","vento",
+"chuva","nuvem","raio","trovão","sol","lua","estrela","planeta","cometa","foguete",
+"satélite","relógio","tempo","agenda","sino","telefone","celular","tablet","computador","monitor",
+"teclado","mouse","câmera","foto","quadro","pintura","escultura","música","violão","guitarra",
+"piano","tambor","flauta","microfone","palco","teatro","cinema","pipoca","cadeado","chave",
+"cofre","senha","segredo","mistério","detetive","pista","mapa","bússola","animal","cachorro",
+"gato","cavalo","vaca","ovelha","cabra","leão","tigre","urso","lobo","raposa",
+"macaco","elefante","girafa","zebra","águia","coruja","pato","galinha","galo","peixe",
+"tubarão","baleia","golfinho","polvo","cobra","lagarto","tartaruga","abelha","borboleta","aranha",
+"escorpião","árvore","folha","raiz","tronco","semente","flor","rosa","lírio","orquídea",
+"girassol","jardim","horta","fazenda","trator","colheita","milho","arroz","feijão","trigo",
+"pão","bolo","biscoito","queijo","leite","café","chá","suco","água","garrafa",
+"copo","xícara","prato","garfo","faca","colher","panela","fogão","forno","geladeira",
+"mercado","loja","vitrine","caixa","dinheiro","moeda","nota","banco","cartão","contrato",
+"documento","arquivo","pasta","envelope","selo","carta","pacote","avião","helicóptero","carro",
+"ônibus","metrô","trem","bicicleta","moto","garagem","oficina","martelo","parafuso","prego",
+"tinta","pincel","cimento","tijolo","obra","prédio","torre","castelo","palácio","igreja",
+"templo","escola","universidade","hospital","clínica","farmácia","remédio","vacina","termômetro","médico",
+"enfermeiro","paciente","ciência","física","química","biologia","matemática","história","geografia","filosofia",
+"direito","justiça","tribunal","juiz","advogado","lei","polícia","soldado","bandeira","hino",
+"eleição","voto","urna","governo","cidade","bairro","parque","estádio","quadra","bola",
+"futebol","basquete","vôlei","tênis","corrida","natação","xadrez","dado","dominó","jogo",
+"brinquedo","boneca","robô","pipa","balão","festa","aniversário","presente","fantasia","máscara",
+
+"brasil","canada","mexico","argentina","chile","peru","colombia","venezuela","equador","bolivia",
+"paraguai","uruguai","guiana","suriname","franca","alemanha","italia","espanha","portugal","inglaterra",
+"irlanda","escocia","holanda","belgica","suica","austria","polonia","noruega","suecia","finlandia",
+"dinamarca","islandia","grecia","turquia","russia","ucrania","romenia","hungria","servia","croacia",
+"bulgaria","japao","china","india","coreia","tailandia","vietnam","malasia","indonesia","filipinas",
+"australia","novaZelandia","egito","marrocos","angola","nigeria","quenia","etiopia","sudao","tunisia",
+"israel","jordania","ira","iraque","catar","kuwait","nepal","butao","mongolia","singapura",
+
+"acre","amapa","amazonas","rondonia","roraima","para","tocantins","maranhao","piaui","ceara",
+"bahia","sergipe","alagoas","pernambuco","paraiba","riogrande","goias","matogrosso","matogrossoSul","distrito",
+"saopaulo","riodejaneiro","minasgerais","espiritosanto","parana","santacatarina",
+
+"mercurio","venus","terra","marte","jupiter","saturno","urano","netuno",
+"plutao","ceres","eris","haumea","makemake",
+"io","europa","ganimedes","calisto","tita","reia",
+"iapetus","encelado","mimas","tritao","caronte","oberon","titania",
+
+"hidrogenio","helio","litio","berilio","boro","carbono","nitrogenio","oxigenio","fluor","neon",
+"sodio","magnesio","aluminio","silicio","fosforo","enxofre","cloro","argon","potassio","calcio",
+"escandio","titanio","vanadio","cromo","manganes","ferro","cobalto","niquel","cobre","zinco",
+"germanio","arsenio","selenio","bromo","kripton","rubidio","estroncio","itrio","zirconio","niobio",
+"molibdenio","tecnicio","rutênio","rodio","paladio","prata","cadmio","indio","estanho","antimonio",
+"telurio","iodo","xenon","cesio","bario","lantanio","cerio","praseodimio","neodimio","prometio",
+
+"atomo","molecula","celula","gene","dna","rna","virus","bacteria","fungo","enzima",
+"proteina","energia","forca","massa","carga","campo","onda","luz","som","calor",
+"pressao","volume","densidade","gravidade","orbita","galaxia","nebulosa","cosmos","vácuo","laser",
+"raioX","plasma","ion","magneto","circuito","sensor","motor","turbina","reator","bateria",
+"chip","codigo","algoritmo","dados","rede","sinal","pixel","bit","byte","servidor",
+
+"professor","medico","juiz","piloto","ator","cantor","pintor","escultor","engenheiro","arquiteto",
+"programador","cientista","pesquisador","detetive","policial","soldado","bombeiro","fazendeiro","pescador","motorista",
+"cozinheiro","garcom","padeiro","ferreiro","carpinteiro","eletricista","mecanico","designer","jornalista","fotografo",
+"escritor","poeta","diretor","produtor","atleta","nadador","corredor","lutador","tenista","goleiro",
+
+"martelo","serrote","furadeira","chaveiro","alicate","tesoura","estilete","lamina","machado","picareta",
+"enxada","pá","lixa","broca","parafusadeira","trena","nivel","balanca","termometro","microscopio",
+"telescopio","binoculo","radar","scanner","impressora","roteador","controle","joystick","carregador","adaptador",
+
+"cadeira","mesa","sofa","cama","colchao","travesseiro","cobertor","cortina","tapete","abajur",
+"lampada","lustre","espelho","quadro","retrato","estante","armario","gaveta","cofre","caixa",
+"frasco","vidro","lata","tubo","caneca","jarra","bandeja","escada","corrimao","varanda",
+
+"livro","revista","jornal","cartaz","banner","folheto","manual","guia","atlas","dicionario",
+"romance","conto","poema","roteiro","capitulo","pagina","paragrafo","titulo","autor","leitor",
+
+"circo","festival","concerto","show","desfile","parada","evento","cerimonia","ritual","tradicao",
+"lenda","mito","fabula","saga","epopeia","drama","comedia","tragedia","suspense","aventura",
+
+"ideia","plano","meta","objetivo","sonho","memoria","lembranca","segredo","verdade","mentira",
+"duvida","certeza","acordo","promessa","escolha","decisao","vontade","coragem","medo","orgulho",
+
+"amizade","familia","grupo","equipe","time","clube","liga","uniao","rede","comunidade",
+"tribo","nacao","povo","cultura","arte","moda","estilo","marca","modelo","simbolo",
+
+"vitória","derrota","empate","recorde","marca","trofeu","medalha","titulo","premio","honra",
+"gloria","fama","reputacao","carreira","cargo","funcao","tarefa","missao","desafio","prova",
+
+"inicio","meio","fim","origem","destino","passado","presente","futuro","instante","momento",
+"fase","ciclo","etapa","nivel","grau","ponto","linha","forma","figura","imagem",
+
+"cor","sombra","brilho","contraste","textura","padrao","ritmo","tom","nota","melodia",
+"harmonia","eco","silencio","ruido","frequencia","volume","pulso","batida","sinal","alerta",
+
+"senha","codigo","chave","selo","marca","rastro","pegada","pista","indice","marca",
+"registro","prova","evidencia","sintoma","efeito","causa","impacto","resultado","saldo","total",
+
+"numero","zero","unidade","dupla","tripla","par","impar","media","soma","produto",
+
+"granito","basalto","quartzo","argila","areia","cascalho","barro","mineral","metal","liga",
+"fibra","plastico","borracha","silicone","vidro","cristal","diamante","safira","rubi","esmeralda",
+"topazio","opal","ametista","jade","marfim","osso","madeira","papel","couro","la",
+
+"fogo","brasa","fumaça","cinza","vapor","neblina","gelo","geada","orvalho","tempestade",
+"furacao","tornado","ciclone","moncao","seca","enchente","avalanche","terremoto","vulcao","erupcao",
+
+"campo","planicie","colina","serra","penhasco","caverna","gruta","abismo","delta","baia",
+"golfo","laguna","recife","coral","atol","geleira","tundra","taiga","selva","bosque",
+
+"musgo","alga","cacto","samambaia","bambu","trevo","herbaceo","arbusto","vinha","videira",
+"trigo","centeio","aveia","cevada","soja","lentilha","grao","farelo","massa","farinha",
+
+"mel","geleia","manteiga","iogurte","creme","sorvete","chocolate","cacau","acucar","rapadura",
+"caramelo","bala","doce","torta","pizza","sanduiche","hamburguer","salsicha","linguica","arroz",
+"macarrao","lasanha","molho","tempero","sal","oleo","vinho","cerveja","refrigerante","energia",
+
+"triangulo","quadrado","circulo","retangulo","losango","cubo","esfera","cilindro","cone","piramide",
+"angulo","vetor","plano","curva","arco","raio","diametro","eixo","area","volume",
+
+"imã","bobina","fio","cabo","plugue","tomada","interruptor","fusivel","lampada","led",
+"laser","lente","prisma","espelho","reflexo","refração","espectro","frequencia","amplitude","onda",
+
+"motor","engrenagem","pistao","valvula","turbina","hélice","rotor","gerador","reator","caldeira",
+"tanque","cilindro","compressor","filtro","bomba","duto","canal","tubo","válvula","sensor",
+
+"rede","malha","grade","cerca","muro","parede","teto","chao","solo","terreno",
+"lote","sitio","chacara","fazenda","curral","celeiro","armazem","deposito","galpao","hangar",
+
+"mochila","bolsa","carteira","estojo","caixa","baú","cofre","urna","frasco","ampola",
+"seringa","bandagem","gaze","curativo","luva","mascara","capacete","colete","uniforme","farda",
+
+"anel","colar","pulseira","brinco","relogio","oculos","lente","viseira","coroa","tiara",
+"espada","lança","adaga","punhal","arco","flecha","escudo","armadura","capacete","bastao",
+
+"trono","altar","totem","estatua","monumento","obelisco","torre","ponte","portal","labirinto",
+"arena","forum","tribuna","pódio","palco","plateia","camarim","galeria","museu","arquivo",
+
+"senha","token","login","perfil","avatar","icone","menu","janela","aba","botao",
+"cursor","tela","painel","console","terminal","script","programa","sistema","plataforma","portal",
+
+];
+
+/* -------------------------------------------------- */
+
+const btnGerar = document.getElementById("btnGerar");
+const btnEmbaralhar = document.getElementById("btnEmbaralhar");
+const btnTravar = document.getElementById("btnTravar");
+const btnTelaCheia = document.getElementById("btnTelaCheia");
+
+const grid = document.getElementById("grid");
+const statusEl = document.getElementById("status");
+const contadorEl = document.getElementById("contador");
+
+let banco = [];
+let quadroAtual = [];
+let travado = false;
+let countNovos = 0;
+
+function uniqCaseInsensitive(arr){
+  const set = new Set();
+  const out = [];
+  for(const w of arr){
+    const s = (w ?? "").toString().trim();
+    if(!s) continue;
+    const key = s.toLowerCase();
+    if(set.has(key)) continue;
+    set.add(key);
+    out.push(s);
+  }
+  return out;
+}
+
+function shuffle(a){
+  a=a.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function renderCard(p){
+  const c=document.createElement("div");
+  c.className="card";
+
+  const top=document.createElement("div");
+  top.className="word-top";
+  top.textContent=p;
+
+  const band=document.createElement("div");
+  band.className="band";
+
+  const main=document.createElement("div");
+  main.className="word-main";
+  main.textContent=p;
+
+  band.appendChild(main);
+  c.appendChild(top);
+  c.appendChild(band);
+  return c;
+}
+
+function fitText(card){
+  const main=card.querySelector(".word-main");
+  const top=card.querySelector(".word-top");
+  const band=card.querySelector(".band");
+  if(!main || !top || !band) return;
+
+  let lo=12, hi=140, best=12;
+  const maxW=band.clientWidth-10;
+  const maxH=band.clientHeight-10;
+
+  while(lo<=hi){
+    const mid=(lo+hi)>>1;
+    main.style.fontSize=mid+"px";
+    if(main.scrollWidth<=maxW && main.scrollHeight<=maxH){
+      best=mid; lo=mid+1;
+    } else hi=mid-1;
+  }
+  main.style.fontSize=best+"px";
+  top.style.fontSize=Math.max(12, Math.min(30, Math.floor(best*0.45)))+"px";
+}
+
+function renderizar(){
+  grid.innerHTML="";
+  quadroAtual.forEach(p=>grid.appendChild(renderCard(p)));
+  requestAnimationFrame(()=>{
+    document.querySelectorAll(".card").forEach(fitText);
+  });
+}
+
+function gerarNovo(){
+  if(banco.length < 25){
+    alert("Banco precisa ter pelo menos 25 palavras.");
+    return;
+  }
+  quadroAtual = shuffle(banco).slice(0,25);
+  countNovos++;
+  contadorEl.textContent="Quadros novos: "+countNovos;
+  renderizar();
+}
+
+function embaralhar(){
+  if(quadroAtual.length !== 25) return;
+  quadroAtual = shuffle(quadroAtual);
+  renderizar();
+}
+
+btnGerar.onclick=()=>{
+  if(travado) return;
+  gerarNovo();
+};
+
+btnEmbaralhar.onclick=()=>{
+  if(travado) return;
+  embaralhar();
+};
+
+btnTravar.onclick=()=>{
+  travado=!travado;
+  btnTravar.textContent="Travar: "+(travado?"ON":"OFF");
+};
+
+btnTelaCheia.onclick=async ()=>{
+  try{
+    if(!document.fullscreenElement){
+      await document.documentElement.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+    setTimeout(()=>document.querySelectorAll(".card").forEach(fitText),150);
+  } catch(e){
+    // Em algumas TVs o fullscreen não é permitido
+    alert("Tela cheia pode não estar disponível neste navegador.");
+  }
+};
+
+window.addEventListener("resize",()=>{
+  document.querySelectorAll(".card").forEach(fitText);
+});
+
+/* INIT */
+banco = uniqCaseInsensitive(BANCO_PALAVRAS);
+statusEl.textContent = "Banco: " + banco.length;
+if(banco.length >= 25){
+  gerarNovo();
+} else {
+  btnGerar.disabled = true;
+  btnEmbaralhar.disabled = true;
+  btnTravar.disabled = true;
+  alert("Cole pelo menos 25 palavras em BANCO_PALAVRAS.");
+}
+</script>
+</body>
+</html>
